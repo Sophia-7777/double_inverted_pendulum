@@ -1,0 +1,138 @@
+<mujoco model="double_inverted_pendulum">
+
+    <compiler angle="radian"
+              autolimits="true"
+              inertiafromgeom="auto"/>
+
+    <option timestep="0.02"
+            integrator="Euler"
+            gravity="0 0 -9.81"/>
+
+    <visual>
+        <headlight diffuse="0.8 0.8 0.8"
+                   ambient="0.3 0.3 0.3"
+                   specular="0.1 0.1 0.1"/>
+        <global azimuth="90" elevation="-20"/>
+    </visual>
+
+    <default>
+        <joint damping="0.01" armature="0"/>
+
+        <geom contype="1"
+              conaffinity="1"
+              friction="0.8 0.1 0.1"
+              rgba="0.6 0.6 0.6 1"/>
+
+        <motor ctrllimited="true"
+               ctrlrange="-10 10"/>
+    </default>
+
+    <worldbody>
+
+        <light pos="0 0 3" dir="0 0 -1"/>
+
+        <geom name="floor"
+              type="plane"
+              pos="0 0 0"
+              size="10 2 0.1"
+              rgba="0.9 0.9 0.9 1"
+              contype="0"
+              conaffinity="0"/>
+
+        <!-- Cart: mass = 1.0 kg -->
+        <body name="cart" pos="0 0 0.06">
+
+            <joint name="cart_slide"
+                   type="slide"
+                   axis="1 0 0"
+                   range="-8 8"
+                   limited="true"
+                   damping="0.1"/>
+
+            <geom name="cart_geom"
+                  type="box"
+                  size="0.15 0.10 0.06"
+                  mass="1.0"
+                  rgba="0.2 0.4 0.8 1"
+                  contype="0"
+                  conaffinity="0"/>
+
+            <!-- First pole: length = 0.25 m, mass = 0.1 kg -->
+            <body name="pole1" pos="0 0 0.06">
+
+                <joint name="hinge1"
+                       type="hinge"
+                       axis="0 1 0"
+                       damping="0.01"/>
+
+                <inertial pos="0 0 0.125"
+                          mass="0.1"
+                          diaginertia="0.00052083 0.00052083 0.000001"/>
+
+                <geom name="pole1_geom"
+                      type="capsule"
+                      fromto="0 0 0 0 0 0.25"
+                      size="0.015"
+                      rgba="0.85 0.25 0.2 1"/>
+
+                <!-- Second pole: length = 0.25 m, mass = 0.1 kg -->
+                <body name="pole2" pos="0 0 0.25">
+
+                    <joint name="hinge2"
+                           type="hinge"
+                           axis="0 1 0"
+                           damping="0.01"/>
+
+                    <inertial pos="0 0 0.125"
+                              mass="0.1"
+                              diaginertia="0.00052083 0.00052083 0.000001"/>
+
+                    <geom name="pole2_geom"
+                          type="capsule"
+                          fromto="0 0 0 0 0 0.25"
+                          size="0.015"
+                          rgba="0.2 0.7 0.3 1"/>
+
+                </body>
+            </body>
+        </body>
+    </worldbody>
+
+    <actuator>
+
+        <!-- Maximum force = 10 N -->
+        <motor name="cart_motor"
+               joint="cart_slide"
+               gear="1"/>
+
+    </actuator>
+
+    <sensor>
+
+        <jointpos name="cart_position"
+                  joint="cart_slide"/>
+
+        <jointvel name="cart_velocity"
+                  joint="cart_slide"/>
+
+        <jointpos name="pole1_relative_angle"
+                  joint="hinge1"/>
+
+        <jointvel name="pole1_relative_angular_velocity"
+                  joint="hinge1"/>
+
+        <jointpos name="pole2_relative_angle"
+                  joint="hinge2"/>
+
+        <jointvel name="pole2_relative_angular_velocity"
+                  joint="hinge2"/>
+
+    </sensor>
+
+    <keyframe>
+        <key name="initial"
+             qpos="0 0.05 0.05"
+             qvel="0 0 0"/>
+    </keyframe>
+
+</mujoco>
