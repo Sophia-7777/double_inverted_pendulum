@@ -5,14 +5,14 @@
               inertiafromgeom="auto"/>
 
     <option timestep="0.02"
-            integrator="Euler"
+            integrator="RK4"
             gravity="0 0 -9.81"/>
 
     <visual>
         <headlight diffuse="0.8 0.8 0.8"
                    ambient="0.3 0.3 0.3"
                    specular="0.1 0.1 0.1"/>
-        <global azimuth="90" elevation="-20"/>
+        <global azimuth="90" elevation="-20" offwidth="1280" offheight="720"/>
     </visual>
 
     <default>

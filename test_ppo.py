@@ -2,18 +2,55 @@ import time
 import numpy as np
 import mujoco
 import mujoco.viewer
-
+import cv2
 from stable_baselines3 import PPO
+import matplotlib
+matplotlib.use("Agg")
 
+import matplotlib.pyplot as plt
 
 # =========================
 # 1. 加载 MuJoCo 模型和 PPO
 # =========================
-XML_PATH = "mujoco/double_inverted_pendulum.xml"
-PPO_PATH = "ppo/ppo_double_pendulum.zip"
+XML_PATH = "mujoco/double_inverted_pendulum_2.xml"
+PPO_PATH = "ppo/ppo_double_pendulum_2.zip"
 
 model = mujoco.MjModel.from_xml_path(XML_PATH)
 data = mujoco.MjData(model)
+
+# =========================
+# Video recording
+# =========================
+
+width = 1280
+height = 720
+fps = int(round(1.0 / model.opt.timestep))
+
+renderer = mujoco.Renderer(
+    model,
+    height=height,
+    width=width
+)
+
+camera = mujoco.MjvCamera()
+mujoco.mjv_defaultCamera(camera)
+
+camera.distance = 4
+camera.azimuth = 90
+camera.elevation = -15
+camera.lookat[:] = [0, 0, 0.5]
+
+fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+
+video = cv2.VideoWriter(
+    "ppo_simulation.mp4",
+    fourcc,
+    fps,
+    (width, height)
+)
+
+if not video.isOpened():
+    raise RuntimeError("Failed to create video writer")
 
 dt = model.opt.timestep
 
@@ -32,10 +69,10 @@ agent = PPO.load(PPO_PATH, device="cpu")
 # [x, x_dot, theta1, theta1_dot, theta2, theta2_dot]
 
 z0 = np.array([
-    0.0, 0.0,
-    0.01, 0.0,
-    0.03, 0.0
-], dtype=np.float32)
+    0.2, 0.0,
+    0.1, 0.0,
+    0.1, 0.0
+], dtype=np.float64)
 
 
 # 小车位置
@@ -129,6 +166,24 @@ with mujoco.viewer.launch_passive(model, data) as viewer:
         # MuJoCo 物理仿真
         mujoco.mj_step(model, data)
 
+        # =========================
+        # Record video frame
+        # =========================
+
+        renderer.update_scene(
+            data,
+            camera=camera
+        )
+
+        rgb = renderer.render()
+
+        bgr = cv2.cvtColor(
+            rgb,
+            cv2.COLOR_RGB2BGR
+        )
+
+        video.write(bgr)
+
         # 读取更新后的状态
         next_state = get_state(data)
 
@@ -188,7 +243,10 @@ with mujoco.viewer.launch_passive(model, data) as viewer:
         if not viewer.is_running():
             break
 
+video.release()
+renderer.close()
 
+print("Video saved: ppo_simulation.mp4")
 print("Simulation finished.")
 
 
@@ -227,3 +285,98 @@ if len(history) > 0:
 
 else:
     print("No simulation data recorded.")
+
+# =========================
+# 6. Calculate Angle RMSE
+# =========================
+
+if len(history) > 0:
+
+    time_data = history[:, 0]
+
+    theta1_data = history[:, 2]
+    theta2_data = history[:, 3]
+
+    N = len(theta1_data)
+
+    # Individual Angle RMSE
+    rmse_theta1 = np.sqrt(
+        np.mean(theta1_data ** 2)
+    )
+
+    rmse_theta2 = np.sqrt(
+        np.mean(theta2_data ** 2)
+    )
+
+    # Combined Angle RMSE
+    angle_rmse = np.sqrt(
+        np.sum(theta1_data ** 2 + theta2_data ** 2)
+        / (2 * N)
+    )
+
+    print("\n========== PPO Angle RMSE Results ==========")
+
+    print(f"Number of samples: {N}")
+
+    print(
+        f"First pole RMSE: "
+        f"{np.degrees(rmse_theta1):.4f} deg"
+    )
+
+    print(
+        f"Second pole RMSE: "
+        f"{np.degrees(rmse_theta2):.4f} deg"
+    )
+
+    print(
+        f"Combined Angle RMSE: "
+        f"{np.degrees(angle_rmse):.4f} deg"
+    )
+        # =========================
+    # 7. Plot Angle Response
+    # =========================
+
+    theta1_deg = np.degrees(theta1_data)
+    theta2_deg = np.degrees(theta2_data)
+
+    plt.figure(figsize=(10, 5))
+
+    plt.plot(
+        time_data,
+        theta1_deg,
+        label="Pole 1 Angle"
+    )
+
+    plt.plot(
+        time_data,
+        theta2_deg,
+        label="Pole 2 Angle"
+    )
+
+    plt.axhline(
+        y=0,
+        linestyle="--",
+        linewidth=1
+    )
+
+    plt.xlabel("Time (s)")
+    plt.ylabel("Angle (deg)")
+
+    plt.title(
+        f"PPO Pendulum Angles\n"
+        f"Combined RMSE = {np.degrees(angle_rmse):.4f} deg"
+    )
+
+    plt.legend()
+    plt.grid(True)
+
+    plt.tight_layout()
+
+    plt.savefig(
+        "ppo_angle_response.png",
+        dpi=300
+    )
+
+    plt.close()
+
+    print("Angle response plot saved: ppo_angle_response.png")
